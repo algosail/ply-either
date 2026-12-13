@@ -1,6 +1,7 @@
 {
   "name": "@plylang/either",
-  "version": "1.0.0",
+  "version": "1.0.1",
+  "description": "Sum type for typed errors and branching (Either) for Ply",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -28,11 +29,11 @@
     "language": 2
   },
   "devDependencies": {
-    "@plylang/plylang": "^2.0.6"
+    "@plylang/plylang": "^2.1.0"
   },
   "dependencies": {
-    "@plylang/maybe": "1.0.0",
-    "@plylang/prelude": "2.0.0"
+    "@plylang/maybe": "^1.0.1",
+    "@plylang/prelude": "^2.1.0"
   },
   "exports": {
     ".": {
@@ -43,6 +44,5 @@
       "ply": "./dist/Either.d.ply",
       "import": "./dist/Either.js"
     }
-  },
-  "description": "Sum type for typed errors and branching (Either) for Ply"
+  }
 }
