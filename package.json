@@ -1,0 +1,48 @@
+{
+  "name": "@plylang/either",
+  "version": "1.0.0",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/algosail/ply-either.git"
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "plylang build --exports",
+    "test": "plylang test",
+    "doc": "plylang docs --out README.md"
+  },
+  "ply": {
+    "source": "src",
+    "out": "dist",
+    "entry": "Either",
+    "language": 2
+  },
+  "devDependencies": {
+    "@plylang/plylang": "^2.0.6"
+  },
+  "dependencies": {
+    "@plylang/maybe": "1.0.0",
+    "@plylang/prelude": "2.0.0"
+  },
+  "exports": {
+    ".": {
+      "ply": "./dist/Either.d.ply",
+      "import": "./dist/Either.js"
+    },
+    "./Either": {
+      "ply": "./dist/Either.d.ply",
+      "import": "./dist/Either.js"
+    }
+  },
+  "description": "Sum type for typed errors and branching (Either) for Ply"
+}

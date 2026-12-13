@@ -1,0 +1,243 @@
+'' Right-biased disjoint union (Left a | Right b) for typed errors and branching, with full prelude instances.
+
+( Either, Left, Right, isLeft, isRight, either, fromLeft, fromRight, fromLeft_, fromRight_, hush, note, note_, blush, swapEither, lefts, rights, partitionEithers ) @
+
+"@plylang/prelude" (
+  Show, Setoid, Ord, Semigroup, Functor, Bifunctor, Apply, Chain,
+  Applicative, Monad, Alt, Foldable, Traversable,
+  show, equal, lte, concat, map, of, fold, append, add, inc
+) ~
+"@plylang/maybe" ( Maybe, Just, Nothing ) ~
+
+'' A value of one of two types: Left for a failure or first branch, Right for a result.
+.Either ( a b. Left a | Right b ) ;
+
+' --------------------------------------------------------------------------------------------------
+
+( Show a, Show b => Show ( Either a b ) ) [
+  .show [
+    Left -> Left>> show "( Left " swap concat " )" concat,
+    Right -> Right>> show "( Right " swap concat " )" concat
+  ]
+] #
+
+( Setoid a, Setoid b => Setoid ( Either a b ) ) [
+  .equal [
+    Left Left -> [ Left>> ] bia equal,
+    Right Right -> [ Right>> ] bia equal,
+    _ _ -> drop2 false
+  ]
+] #
+
+( Ord a, Ord b => Ord ( Either a b ) ) [
+  .lte [
+    Left Left -> [ Left>> ] bia lte,
+    Right Right -> [ Right>> ] bia lte,
+    Left Right -> drop2 true,
+    _ _ -> drop2 false
+  ]
+] #
+
+( Semigroup b => Semigroup ( Either a b ) ) [
+  .concat [
+    Right Right -> [ Right>> ] bia concat Right,
+    Left _ -> drop,
+    _ Left -> nip
+  ]
+] #
+
+( Functor ( Either a ) ) [
+  .map [
+    Right _ -> [ Right>> ] dip call Right,
+    Left _ -> drop Left>> Left
+  ]
+] #
+
+( Bifunctor Either ) [
+  .bimap [
+    Left _ _ -> drop [ Left>> ] dip call Left,
+    Right _ _ -> nip [ Right>> ] dip call Right
+  ]
+] #
+
+( Apply ( Either a ) ) [
+  .ap [
+    Right Right -> [ Right>> ] [ Right>> ] bis call Right,
+    Left _ -> drop Left>> Left,
+    _ Left -> nip Left>> Left
+  ]
+] #
+
+( Chain ( Either a ) ) [
+  .chain [
+    Right _ -> [ Right>> ] dip call,
+    Left _ -> drop Left>> Left
+  ]
+] #
+
+( Applicative ( Either a ) ) [
+  .of [ Right ]
+] #
+
+( Monad ( Either a ) ) #
+
+( Alt ( Either a ) ) [
+  .alt [
+    Right _ -> drop,
+    _ _ -> nip
+  ]
+] #
+
+( Foldable ( Either a ) ) [
+  .fold [
+    Right _ _ -> [ Right>> ] dip2 swapd call,
+    _ _ _ -> swapd drop2
+  ]
+] #
+
+( Traversable ( Either a ) ) [
+  .traverse [
+    Right _ -> [ Right>> ] dip call [ Right ] map,
+    Left _ -> drop Left>> Left of
+  ]
+] #
+
+' --------------------------------------------------------------------------------------------------
+
+'' True when the value is Left.
+.isLeft ( ( Either a b ) -- Bool ) [
+  Left -> drop true,
+  _ -> drop false
+] ::
+
+"isLeft on Left" < true > [ "err" Left isLeft ] ??
+"isLeft on Right" < false > [ 1 Right isLeft ] ??
+
+'' True when the value is Right.
+.isRight ( ( Either a b ) -- Bool ) [
+  Right -> drop true,
+  _ -> drop false
+] ::
+
+"isRight on Right" < true > [ 1 Right isRight ] ??
+"isRight on Left" < false > [ "err" Left isRight ] ??
+
+'' Runs the deeper quotation on Left and the top quotation on Right.
+.either ( ( Either a b ) ( a -- c ) ( b -- c ) -- c ) [
+  Left _ _ -> drop [ Left>> ] dip call,
+  Right _ _ -> nip [ Right>> ] dip call
+] ::
+
+"either on Left" < 7 > [ 5 Left [ 2 add ] [ 100 add ] either ] ??
+"either on Right" < 105 > [ 5 Right [ drop 0 ] [ 100 add ] either ] ??
+
+'' Extracts Left, or returns the default on Right.
+.fromLeft ( ( Either a b ) a -- a ) [
+  Left _ -> drop Left>>,
+  _ _ -> nip
+] ::
+
+"fromLeft on Left" < "err" > [ "err" Left "ok" fromLeft ] ??
+"fromLeft on Right" < "ok" > [ 1 Right "ok" fromLeft ] ??
+
+'' Extracts Right, or returns the default on Left.
+.fromRight ( ( Either a b ) b -- b ) [
+  Right _ -> drop Right>>,
+  _ _ -> nip
+] ::
+
+"fromRight on Right" < 5 > [ 5 Right 0 fromRight ] ??
+"fromRight on Left" < 0 > [ "err" Left 0 fromRight ] ??
+
+'' Extracts Left, or calls the fallback quotation on Right.
+.fromLeft_ ( ( Either a b ) ( -- a ) -- a ) [
+  Left _ -> drop Left>>,
+  _ _ -> nip call
+] ::
+
+"fromLeft_ on Left" < "err" > [ "err" Left [ "ok" ] fromLeft_ ] ??
+"fromLeft_ on Right" < "ok" > [ 1 Right [ "ok" ] fromLeft_ ] ??
+
+'' Extracts Right, or calls the fallback quotation on Left.
+.fromRight_ ( ( Either a b ) ( -- b ) -- b ) [
+  Right _ -> drop Right>>,
+  _ _ -> nip call
+] ::
+
+"fromRight_ on Right" < 5 > [ 5 Right [ 0 ] fromRight_ ] ??
+"fromRight_ on Left" < 0 > [ "err" Left [ 0 ] fromRight_ ] ??
+
+'' Discards Left and turns Right into Just.
+.hush ( ( Either a b ) -- ( Maybe b ) ) [
+  Right -> Right>> Just,
+  Left -> drop Nothing
+] ::
+
+"hush on Right" < 5 Just > [ 5 Right hush ] ??
+"hush on Left" < Nothing > [ "err" Left hush ] ??
+
+'' Turns Just into Right and Nothing into Left with the given error.
+.note ( ( Maybe b ) a -- ( Either a b ) ) [
+  Just _ -> drop Just>> Right,
+  Nothing _ -> nip Left
+] ::
+
+"note on Just" < 5 Right > [ 5 Just "err" note ] ??
+"note on Nothing" < "err" Left > [ Nothing "err" note ] ??
+
+'' Turns Just into Right and Nothing into Left using a lazy error quotation.
+.note_ ( ( Maybe b ) ( -- a ) -- ( Either a b ) ) [
+  Just _ -> drop Just>> Right,
+  Nothing _ -> nip call Left
+] ::
+
+"note_ on Just" < 5 Right > [ 5 Just [ "err" ] note_ ] ??
+"note_ on Nothing" < "err" Left > [ Nothing [ "err" ] note_ ] ??
+
+'' Discards Right and turns Left into Just.
+.blush ( ( Either a b ) -- ( Maybe a ) ) [
+  Left -> Left>> Just,
+  Right -> drop Nothing
+] ::
+
+"blush on Left" < "err" Just > [ "err" Left blush ] ??
+"blush on Right" < Nothing > [ 5 Right blush ] ??
+
+'' Swaps Left and Right.
+.swapEither ( ( Either a b ) -- ( Either b a ) ) [
+  Left -> Left>> Right,
+  Right -> Right>> Left
+] ::
+
+"swapEither Left" < 1 Right > [ 1 Left swapEither ] ??
+"swapEither Right" < 1 Left > [ 1 Right swapEither ] ??
+
+'' Keeps every Left value in order.
+.lefts ( ( Array ( Either a b ) ) -- ( Array a ) ) [
+  <> [ Left -> Left>> append, Right -> drop ] fold
+] ::
+
+"lefts" < < "a" "b" > > [ < "a" Left 1 Right "b" Left > lefts ] ??
+
+'' Keeps every Right value in order.
+.rights ( ( Array ( Either a b ) ) -- ( Array b ) ) [
+  <> [ Right -> Right>> append, Left -> drop ] fold
+] ::
+
+"rights" < < 1 2 > > [ < "a" Left 1 Right 2 Right > rights ] ??
+
+'' Splits an array of Either values into Lefts (lower) and Rights (upper) in a single pass.
+.partitionEithers ( ( Array ( Either a b ) ) -- ( Array a ) ( Array b ) ) [
+  .Split ( a b. Split .ls ( Array a ) .rs ( Array b ) ) ;
+  .step ( ( Split a b ) ( Either a b ) -- ( Split a b ) ) [
+    _ Left -> Left>> [ Split>> ] dip swapd append swap Split,
+    _ Right -> Right>> [ Split>> ] dip append Split
+  ] ::
+  <> <> Split [ step ] fold Split>>
+] ::
+
+"partitionEithers" < < "a" "b" > < 1 2 > > [ < "a" Left 1 Right "b" Left 2 Right > partitionEithers ] ??
+"partitionEithers empty" < <> <> > [ <> partitionEithers ] ?
+
+"map Either" < < "err" Left 6 Right > > [ < "err" Left 5 Right > [ [ inc ] map ] map ] ?
+"show Either" < < "( Left 1 )" "( Right 2 )" > > [ < 1 Left 2 Right > [ show ] map ] ?
