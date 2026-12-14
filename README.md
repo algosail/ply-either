@@ -4,7 +4,7 @@ Right-biased disjoint union (Left a | Right b) for typed errors and branching, w
 
 ### Types
 
-#### `.Either ( a b. Left a | Right b ) ;`
+#### `.data Either a b | Left a | Right b ;`
 
 A value of one of two types: Left for a failure or first branch, Right for a result.
 
@@ -26,7 +26,7 @@ A value of one of two types: Left for a failure or first branch, Right for a res
 
 ### Words
 
-#### `.isLeft ( ( Either a b ) -- Bool ) ::`
+#### `.def isLeft ( ( Either a b ) -- Bool ) ;`
 
 True when the value is Left.
 
@@ -35,7 +35,7 @@ True when the value is Left.
 1 Right isLeft     ' => false
 ```
 
-#### `.isRight ( ( Either a b ) -- Bool ) ::`
+#### `.def isRight ( ( Either a b ) -- Bool ) ;`
 
 True when the value is Right.
 
@@ -44,7 +44,7 @@ True when the value is Right.
 "err" Left isRight  ' => false
 ```
 
-#### `.either ( ( Either a b ) ( a -- c ) ( b -- c ) -- c ) ::`
+#### `.def either ( ( Either a b ) ( a -- c ) ( b -- c ) -- c ) ;`
 
 Runs the deeper quotation on Left and the top quotation on Right.
 
@@ -53,7 +53,7 @@ Runs the deeper quotation on Left and the top quotation on Right.
 5 Right [ drop 0 ] [ 100 add ] either  ' => 105
 ```
 
-#### `.fromLeft ( ( Either a b ) a -- a ) ::`
+#### `.def fromLeft ( ( Either a b ) a -- a ) ;`
 
 Extracts Left, or returns the default on Right.
 
@@ -62,7 +62,7 @@ Extracts Left, or returns the default on Right.
 1 Right "ok" fromLeft     ' => "ok"
 ```
 
-#### `.fromRight ( ( Either a b ) b -- b ) ::`
+#### `.def fromRight ( ( Either a b ) b -- b ) ;`
 
 Extracts Right, or returns the default on Left.
 
@@ -71,7 +71,7 @@ Extracts Right, or returns the default on Left.
 "err" Left 0 fromRight  ' => 0
 ```
 
-#### `.fromLeft_ ( ( Either a b ) ( -- a ) -- a ) ::`
+#### `.def fromLeft_ ( ( Either a b ) ( -- a ) -- a ) ;`
 
 Extracts Left, or calls the fallback quotation on Right.
 
@@ -80,7 +80,7 @@ Extracts Left, or calls the fallback quotation on Right.
 1 Right [ "ok" ] fromLeft_     ' => "ok"
 ```
 
-#### `.fromRight_ ( ( Either a b ) ( -- b ) -- b ) ::`
+#### `.def fromRight_ ( ( Either a b ) ( -- b ) -- b ) ;`
 
 Extracts Right, or calls the fallback quotation on Left.
 
@@ -89,7 +89,7 @@ Extracts Right, or calls the fallback quotation on Left.
 "err" Left [ 0 ] fromRight_  ' => 0
 ```
 
-#### `.hush ( ( Either a b ) -- ( Maybe b ) ) ::`
+#### `.def hush ( ( Either a b ) -- ( Maybe b ) ) ;`
 
 Discards Left and turns Right into Just.
 
@@ -98,7 +98,7 @@ Discards Left and turns Right into Just.
 "err" Left hush  ' => Nothing
 ```
 
-#### `.note ( ( Maybe b ) a -- ( Either a b ) ) ::`
+#### `.def note ( ( Maybe b ) a -- ( Either a b ) ) ;`
 
 Turns Just into Right and Nothing into Left with the given error.
 
@@ -107,7 +107,7 @@ Turns Just into Right and Nothing into Left with the given error.
 Nothing "err" note  ' => "err" Left
 ```
 
-#### `.note_ ( ( Maybe b ) ( -- a ) -- ( Either a b ) ) ::`
+#### `.def note_ ( ( Maybe b ) ( -- a ) -- ( Either a b ) ) ;`
 
 Turns Just into Right and Nothing into Left using a lazy error quotation.
 
@@ -116,7 +116,7 @@ Turns Just into Right and Nothing into Left using a lazy error quotation.
 Nothing [ "err" ] note_  ' => "err" Left
 ```
 
-#### `.blush ( ( Either a b ) -- ( Maybe a ) ) ::`
+#### `.def blush ( ( Either a b ) -- ( Maybe a ) ) ;`
 
 Discards Right and turns Left into Just.
 
@@ -125,7 +125,7 @@ Discards Right and turns Left into Just.
 5 Right blush     ' => Nothing
 ```
 
-#### `.swapEither ( ( Either a b ) -- ( Either b a ) ) ::`
+#### `.def swapEither ( ( Either a b ) -- ( Either b a ) ) ;`
 
 Swaps Left and Right.
 
@@ -134,7 +134,7 @@ Swaps Left and Right.
 1 Right swapEither  ' => 1 Left
 ```
 
-#### `.lefts ( ( Array ( Either a b ) ) -- ( Array a ) ) ::`
+#### `.def lefts ( ( Array ( Either a b ) ) -- ( Array a ) ) ;`
 
 Keeps every Left value in order.
 
@@ -142,7 +142,7 @@ Keeps every Left value in order.
 < "a" Left 1 Right "b" Left > lefts  ' => < "a" "b" >
 ```
 
-#### `.rights ( ( Array ( Either a b ) ) -- ( Array b ) ) ::`
+#### `.def rights ( ( Array ( Either a b ) ) -- ( Array b ) ) ;`
 
 Keeps every Right value in order.
 
@@ -150,7 +150,7 @@ Keeps every Right value in order.
 < "a" Left 1 Right 2 Right > rights  ' => < 1 2 >
 ```
 
-#### `.partitionEithers ( ( Array ( Either a b ) ) -- ( Array a ) ( Array b ) ) ::`
+#### `.def partitionEithers ( ( Array ( Either a b ) ) -- ( Array a ) ( Array b ) ) ;`
 
 Splits an array of Either values into Lefts (lower) and Rights (upper) in a single pass.
 
