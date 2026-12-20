@@ -1,7 +1,7 @@
 {
   "name": "@plylang/either",
-  "version": "3.0.0",
-  "description": "Sum type for typed errors and branching (Either) for Ply",
+  "version": "3.1.0",
+  "description": "Sum types for typed errors, branching (Either), and applicative validation (Validation) for Ply",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -43,6 +43,10 @@
     "./Either": {
       "ply": "./dist/Either.d.ply",
       "import": "./dist/Either.js"
+    },
+    "./Validation": {
+      "ply": "./dist/Validation.d.ply",
+      "import": "./dist/Validation.js"
     }
   }
 }

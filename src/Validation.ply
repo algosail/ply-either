@@ -1,0 +1,210 @@
+'' Applicative error-accumulating validation (Invalid e | Valid a).
+'' Unlike Either, Apply accumulates all errors with Semigroup concat instead of short-circuiting.
+
+.use "@plylang/prelude"
+  Show Setoid Ord Semigroup Functor Bifunctor Apply Applicative Alt Foldable Traversable
+  show equal lte concat map ap of alt lift2 lift3 append inc add
+;
+.use "@plylang/maybe" Maybe Just Nothing ;
+.use "Either" Either Left Right ;
+
+'' A validated result: Invalid holding accumulated errors, or Valid holding a value.
+..data Validation e a | Invalid e | Valid a ;
+
+' --------------------------------------------------------------------------------------------------
+.impl Show e, Show a => Show (Validation e a)
+  .show [
+    Invalid -> Invalid>> show "( Invalid " swap concat " )" concat,
+    Valid -> Valid>> show "( Valid " swap concat " )" concat
+  ]
+;
+
+.impl Setoid e, Setoid a => Setoid (Validation e a)
+  .equal [
+    Invalid Invalid -> [ Invalid>> ] bia equal,
+    Valid Valid -> [ Valid>> ] bia equal,
+    _ _ -> drop2 false
+  ]
+;
+
+.impl Ord e, Ord a => Ord (Validation e a)
+  .lte [
+    Invalid Invalid -> [ Invalid>> ] bia lte,
+    Valid Valid -> [ Valid>> ] bia lte,
+    Invalid Valid -> drop2 true,
+    _ _ -> drop2 false
+  ]
+;
+
+.impl Functor (Validation e)
+  .map [
+    Valid _ -> [ Valid>> ] dip call Valid,
+    Invalid _ -> drop Invalid>> Invalid
+  ]
+;
+
+.impl Bifunctor Validation
+  .bimap [
+    Invalid _ _ -> drop [ Invalid>> ] dip call Invalid,
+    Valid _ _ -> nip [ Valid>> ] dip call Valid
+  ]
+;
+
+' Note: in Ply's Apply.ap, the deeper value is the right-hand argument and the top container
+' holds the partially-applied quotation from earlier arguments, so Invalid errors concatenate
+' upper-then-lower to preserve left-to-right error order under lift2/lift3/lift4.
+.impl Semigroup e => Apply (Validation e)
+  .ap [
+    Valid Valid -> [ Valid>> ] [ Valid>> ] bis call Valid,
+    Invalid Invalid -> [ Invalid>> ] [ Invalid>> ] bis swap concat Invalid,
+    Invalid _ -> drop Invalid>> Invalid,
+    _ Invalid -> nip Invalid>> Invalid
+  ]
+;
+
+.impl Semigroup e => Applicative (Validation e)
+  .of [ Valid ]
+;
+
+.impl Semigroup e => Alt (Validation e)
+  .alt [
+    Valid _ -> drop,
+    Invalid Valid -> nip,
+    Invalid Invalid -> [ Invalid>> ] [ Invalid>> ] bis concat Invalid
+  ]
+;
+
+.impl Foldable (Validation e)
+  .fold [
+    Valid _ _ -> [ Valid>> ] dip2 swapd call,
+    _ _ _ -> swapd drop2
+  ]
+;
+
+.impl Traversable (Validation e)
+  .traverse [
+    Valid _ -> [ Valid>> ] dip call [ Valid ] map,
+    Invalid _ -> drop Invalid>> Invalid of
+  ]
+;
+
+' --------------------------------------------------------------------------------------------------
+'' True when the validation succeeded (Valid).
+..def isValid ( ( Validation e a ) -- Bool )
+  Valid -> drop true,
+  Invalid -> drop false
+;
+
+'' True when the validation failed (Invalid).
+..def isInvalid ( ( Validation e a ) -- Bool )
+  Invalid -> drop true,
+  Valid -> drop false
+;
+
+'' Runs the deeper quotation on Invalid and the top quotation on Valid.
+..def validation ( ( Validation e a ) ( e -- c ) ( a -- c ) -- c )
+  Invalid _ _ -> drop [ Invalid>> ] dip call,
+  Valid _ _ -> nip [ Valid>> ] dip call
+;
+
+'' Converts Validation to Either (Invalid -> Left, Valid -> Right).
+..def toEither ( ( Validation e a ) -- ( Either e a ) )
+  Invalid -> Invalid>> Left,
+  Valid -> Valid>> Right
+;
+
+'' Converts Either to Validation (Left -> Invalid, Right -> Valid).
+..def fromEither ( ( Either e a ) -- ( Validation e a ) )
+  Left -> Left>> Invalid,
+  Right -> Right>> Valid
+;
+
+'' Turns Just into Valid and Nothing into Invalid with the given error.
+..def noteValidation ( ( Maybe a ) e -- ( Validation e a ) )
+  Just _ -> drop Just>> Valid,
+  Nothing _ -> nip Invalid
+;
+
+'' Discards Invalid and turns Valid into Just.
+..def hushValidation ( ( Validation e a ) -- ( Maybe a ) )
+  Valid -> Valid>> Just,
+  Invalid -> drop Nothing
+;
+
+'' Wraps a single error value into a one-element array Invalid.
+..def invalid1 ( e -- ( Validation ( Array e ) a ) )
+  <> swap append Invalid
+;
+
+'' Maps a function over the error payload of an Invalid, leaving Valid unchanged.
+..def mapInvalid ( ( Validation e a ) ( e -- f ) -- ( Validation f a ) )
+  Invalid _ -> [ Invalid>> ] dip call Invalid,
+  Valid _ -> drop Valid>> Valid
+;
+
+.data Pair a b .fst a .snd b ;
+
+.def call4 ( ( Pair a b ) ( Pair c d ) ( a b c d -- r ) -- r )
+  [ [ Pair>> ] dip Pair>> ] dip call
+;
+
+'' Combines four Apply containers left-to-right with a four-argument quotation.
+..def lift4 ( Apply f => ( f a ) ( f b ) ( f c ) ( f d ) ( a b c d -- r ) -- ( f r ) )
+  [ [ [ Pair ] lift2 ] dip2 [ Pair ] lift2 ] dip
+  [ call4 ] cons lift2
+;
+
+' --------------------------------------------------------------------------------------------------
+' Checks
+.def sum2 ( Num Num -- Num ) add ;
+.def sum3 ( Num Num Num -- Num ) add add ;
+.def sum4 ( Num Num Num Num -- Num ) add add add ;
+.def okNum ( Num -- ( Validation ( Array Str ) Num ) ) Valid ;
+
+.example "lift2 accumulates errors in order" < < "a" "b" > Invalid >
+  "a" invalid1 "b" invalid1 [ sum2 ] lift2
+;
+
+.example "lift2 succeeds on Valid" < 30 okNum >
+  10 okNum 20 okNum [ sum2 ] lift2
+;
+
+.test "lift3 accumulates all three errors in order" < < "e1" "e2" "e3" > Invalid >
+  "e1" invalid1 "e2" invalid1 "e3" invalid1 [ sum3 ] lift3
+;
+
+.test "lift3 partial errors keep order" < < "e1" "e3" > Invalid >
+  "e1" invalid1 2 okNum "e3" invalid1 [ sum3 ] lift3
+;
+
+.test "lift4 accumulates all four errors in order" < < "e1" "e2" "e3" "e4" > Invalid >
+  "e1" invalid1 "e2" invalid1 "e3" invalid1 "e4" invalid1 [ sum4 ] lift4
+;
+
+.test "lift4 succeeds on Valid" < 10 okNum >
+  1 okNum 2 okNum 3 okNum 4 okNum [ sum4 ] lift4
+;
+
+.test "toEither and fromEither roundtrip" < < "e" Left 7 Right > >
+  < "e" Invalid 7 Valid > [ toEither ] map
+;
+
+.test "fromEither roundtrip" < < "e" Invalid 7 Valid > >
+  < "e" Left 7 Right > [ fromEither ] map
+;
+
+.test "alt picks first Valid or concats Invalids" < < 1 Valid 2 Valid < "a" "b" > Invalid > >
+  <
+    1 Valid "b" invalid1 alt
+    "a" invalid1 2 Valid alt
+    "a" invalid1 "b" invalid1 alt
+  >
+;
+
+.test "noteValidation converts Maybe" < < 5 Valid "miss" Invalid > >
+  < 5 Just "miss" noteValidation Nothing "miss" noteValidation >
+;
+
+.test "hushValidation converts Validation" < < 5 Just Nothing > >
+  < 5 Valid hushValidation "err" Invalid hushValidation >
+;

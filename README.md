@@ -2,6 +2,8 @@
 
 Right-biased disjoint union (Left a | Right b) for typed errors and branching, with full prelude instances.
 
+- [Validation](#plylangeithervalidation)
+
 ### Types
 
 #### `.data Either a b | Left a | Right b ;`
@@ -156,5 +158,78 @@ Splits an array of Either values into Lefts (lower) and Rights (upper) in a sing
 
 ```ply
 < "a" Left 1 Right "b" Left 2 Right > partitionEithers  ' => < "a" "b" > < 1 2 >
+```
+
+---
+
+## @plylang/either/Validation
+
+Applicative error-accumulating validation (Invalid e | Valid a).
+Unlike Either, Apply accumulates all errors with Semigroup concat instead of short-circuiting.
+
+### Types
+
+#### `.data Validation e a | Invalid e | Valid a ;`
+
+A validated result: Invalid holding accumulated errors, or Valid holding a value.
+
+### Instances
+
+- `Show e, Show a => Show ( Validation e a )`
+- `Setoid e, Setoid a => Setoid ( Validation e a )`
+- `Ord e, Ord a => Ord ( Validation e a )`
+- `Functor ( Validation e )`
+- `Bifunctor Validation`
+- `Semigroup e => Apply ( Validation e )`
+- `Semigroup e => Applicative ( Validation e )`
+- `Semigroup e => Alt ( Validation e )`
+- `Foldable ( Validation e )`
+- `Traversable ( Validation e )`
+
+### Words
+
+#### `.def isValid ( ( Validation e a ) -- Bool ) ;`
+
+True when the validation succeeded (Valid).
+
+#### `.def isInvalid ( ( Validation e a ) -- Bool ) ;`
+
+True when the validation failed (Invalid).
+
+#### `.def validation ( ( Validation e a ) ( e -- c ) ( a -- c ) -- c ) ;`
+
+Runs the deeper quotation on Invalid and the top quotation on Valid.
+
+#### `.def toEither ( ( Validation e a ) -- ( Either e a ) ) ;`
+
+Converts Validation to Either (Invalid -> Left, Valid -> Right).
+
+#### `.def fromEither ( ( Either e a ) -- ( Validation e a ) ) ;`
+
+Converts Either to Validation (Left -> Invalid, Right -> Valid).
+
+#### `.def noteValidation ( ( Maybe a ) e -- ( Validation e a ) ) ;`
+
+Turns Just into Valid and Nothing into Invalid with the given error.
+
+#### `.def hushValidation ( ( Validation e a ) -- ( Maybe a ) ) ;`
+
+Discards Invalid and turns Valid into Just.
+
+#### `.def invalid1 ( e -- ( Validation ( Array e ) a ) ) ;`
+
+Wraps a single error value into a one-element array Invalid.
+
+#### `.def mapInvalid ( ( Validation e a ) ( e -- f ) -- ( Validation f a ) ) ;`
+
+Maps a function over the error payload of an Invalid, leaving Valid unchanged.
+
+#### `.def lift4 ( Apply f => ( f a ) ( f b ) ( f c ) ( f d ) ( a b c d -- r ) -- ( f r ) ) ;`
+
+Combines four Apply containers left-to-right with a four-argument quotation.
+
+```ply
+"a" invalid1 "b" invalid1 [ sum2 ] lift2  ' => < "a" "b" > Invalid
+10 okNum 20 okNum [ sum2 ] lift2          ' => 30 okNum
 ```
 
